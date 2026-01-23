@@ -6,6 +6,8 @@
 #include "GameFramework/Actor.h"
 #include "FoeBase.generated.h"
 
+class APathLoopActor;
+
 UCLASS()
 class SQUARETD_API AFoeBase : public AActor
 {
@@ -14,29 +16,26 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Stats")
 	float HealthPointBase = 100;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Stats")
-	float MoveSpeedBase = 50;
-private:
-	UPROPERTY()
-	int32 CurrentWaypointIndex;
-	UPROPERTY()
-	TArray<FVector> Waypoints;
-	// maybe a spline who tell to the foe which way he can take and then a movement component
+	float MoveSpeedBase = 250;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Stats")
+	float AcceptWaypointRadius = 25;
 	
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Mesh")
 	TObjectPtr<UStaticMeshComponent> FoeMesh;
-	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Mesh")
+	TObjectPtr<APathLoopActor> Path;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Path")
+	int32 CurrentWaypointIndex;
 	
 public:	
-	// Sets default values for this actor's properties
 	AFoeBase();
-
-protected:
-	// Called when the game starts or when spawned
+	FTimerHandle MoveTimerHandle;
+protected:	
 	virtual void BeginPlay() override;
-
-public:	
-	// Called every frame
 	virtual void Tick(float DeltaTime) override;
-
+	void Init();
+	void CheckingPath();
+	void MoveStep();
+	void AdvanceWaypoint();	
 };
