@@ -1,52 +1,106 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "FoeBase.h"
+#include "PathLoopActor.h"
+#include "Engine/Engine.h"
 
-
-// Sets default values
 AFoeBase::AFoeBase()
 {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = false;	
-	FoeMesh = CreateDefaultSubobject<UStaticMeshComponent>("FoeMesh");
+	PrimaryActorTick.bCanEverTick = true;
 
+	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	SetRootComponent(Root);
+
+	Mesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Mesh"));
+	Mesh->SetupAttachment(Root);
 }
 
-// Called when the game starts or when spawned
 void AFoeBase::BeginPlay()
 {
 	Super::BeginPlay();
-	Init();
-	
+
+	if (!Path)
+	{
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(
+				-1, 5.f, FColor::Red,
+				FString::Printf(TEXT("AFoeBase '%s' has NO Path assigned"), *GetName())
+			);
+		}
+		return;
+	}
+
+	const int32 Count = Path->GetWaypointCount();
+	if (Count <= 0)
+	{
+		return;
+	}
+
+	CurrentWaypointIndex = 0;
+	CurrentTarget = Path->GetWaypointLocation(CurrentWaypointIndex);
 }
 
-// Called every frame
 void AFoeBase::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-
+	MoveTowardsTarget(DeltaTime);
 }
 
-void AFoeBase::Init()
+void AFoeBase::MoveTowardsTarget(float DeltaTime)
 {
-	CheckingPath();
-	GetWorldTimerManager().SetTimer(MoveTimerHandle, this, &AFoeBase::MoveStep, 1.f / 30.f, true);
-}
+	if (!Path)return;
 
-void AFoeBase::CheckingPath()
-{
-	if (!Path)
+	const FVector CurrentLocation = GetActorLocation();
+	const FVector ToTarget = CurrentTarget - CurrentLocation;
+
+	if (HasReachedTarget(ToTarget))
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Path is NULL"));
+		AdvanceWaypoint();
+		return;
 	}
+
+	const FVector Direction = ToTarget.GetSafeNormal();
+	FaceTarget(Direction);
+
+	const float Step = MoveSpeed * DeltaTime;
+	SetActorLocation(CurrentLocation + Direction * Step, true);
+}
+
+bool AFoeBase::HasReachedTarget(const FVector& ToTarget) const
+{
+	return ToTarget.SizeSquared() <= ArrivalRadius * ArrivalRadius;
+}
+
+void AFoeBase::FaceTarget(const FVector& Direction)
+{
+	if (Direction.IsNearlyZero())
+	{
+		return;
+	}
+
+	const FRotator LookAtRotation = Direction.Rotation();
+	SetActorRotation(FRotator(0.f, LookAtRotation.Yaw, 0.f));
 }
 
 void AFoeBase::AdvanceWaypoint()
 {
-}
+	if (!Path)return;
 
-void AFoeBase::MoveStep()
-{
-}
+	const int32 Count = Path->GetWaypointCount();
+	if (Count <= 0)return;
 
+	CurrentWaypointIndex++;
+	if (CurrentWaypointIndex >= Count)
+	{
+		CurrentWaypointIndex = 0;
+	}
+
+	CurrentTarget = Path->GetWaypointLocation(CurrentWaypointIndex);
+
+	if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(
+			-1, 1.0f, FColor::Green,
+			FString::Printf(TEXT("Next Waypoint: %d"), CurrentWaypointIndex)
+		);
+	}
+}

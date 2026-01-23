@@ -13,29 +13,39 @@ class SQUARETD_API AFoeBase : public AActor
 {
 	GENERATED_BODY()
 public:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Stats")
-	float HealthPointBase = 100;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Stats")
-	float MoveSpeedBase = 250;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Stats")
-	float AcceptWaypointRadius = 25;
-	
-protected:
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Mesh")
-	TObjectPtr<UStaticMeshComponent> FoeMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Mesh")
-	TObjectPtr<APathLoopActor> Path;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Path")
-	int32 CurrentWaypointIndex;
-	
-public:	
 	AFoeBase();
-	FTimerHandle MoveTimerHandle;
-protected:	
+
+protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
-	void Init();
-	void CheckingPath();
-	void MoveStep();
-	void AdvanceWaypoint();	
+
+	// === Components ===
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<USceneComponent> Root;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	TObjectPtr<UStaticMeshComponent> Mesh;
+
+	// === Movement tuning ===
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Movement")
+	float MoveSpeed = 250.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Movement")
+	float ArrivalRadius = 25.f;
+
+	// === Path ===
+	UPROPERTY(EditInstanceOnly, BlueprintReadOnly, Category="Path")
+	TObjectPtr<APathLoopActor> Path;
+
+private:
+	// === Path state ===
+	int32 CurrentWaypointIndex = 0;
+	FVector CurrentTarget = FVector::ZeroVector;
+
+	// === Movement logic ===	
+	void MoveTowardsTarget(float DeltaTime);
+	void AdvanceWaypoint();
+
+	bool HasReachedTarget(const FVector& ToTarget) const;
+	void FaceTarget(const FVector& Direction);
 };
